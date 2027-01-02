@@ -26,7 +26,7 @@
  *   Font URLs must resolve relative to the sandbox, not a baked Pages base.
  *
  * Self-test:  tsx scripts/check-exports.ts --self-test
- *   Runs fixture assertions for the placeholder and iced-chai logo predicates
+ *   Checks placeholder and iced-chai predicates, then renders both panel layouts
  *   and exits. The check-exports npm script always runs this first.
  *
  * Run from the mockup-sandbox package root:
@@ -35,8 +35,8 @@
  *   tsx scripts/check-exports.ts
  */
 
-// tsx handles .tsx files natively via esbuild — no Vite transform needed.
-// import.meta.env usage inside component bodies is fine; we never render.
+// tsx handles .tsx files natively. Only the panel fixture renders here.
+// Scene checks import components without rendering their Vite-only code.
 import { modules } from "../src/.generated/mockup-components.ts";
 import glob from "fast-glob";
 
@@ -169,6 +169,29 @@ if (process.argv.includes("--self-test")) {
     isPlaceholderDesc("Adds depth and warmth to the blend."), false);
   assert('isPlaceholderDesc("Sourced from the Pacific Northwest.") → false',
     isPlaceholderDesc("Sourced from the Pacific Northwest."), false);
+
+  // Exercise the actual panel library in both the npm and pnpm jobs.
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { ResizablePanelGroup, ResizablePanel, ResizableHandle } =
+    await import("../src/components/ui/resizable.tsx");
+  for (const [props, layout, axis, withHandle] of [
+    [{ direction: "vertical" }, "column", "horizontal", true],
+    [{ orientation: "horizontal" }, "row", "vertical", false],
+  ] as const) {
+    const html = renderToStaticMarkup(
+      createElement(ResizablePanelGroup, props,
+        createElement(ResizablePanel, null, "First pane"),
+        createElement(ResizableHandle, { withHandle }),
+        createElement(ResizablePanel, null, "Second pane"),
+      ),
+    );
+    assert(layout + " panel layout", html.includes("flex-direction:" + layout), true);
+    assert(layout + " separator", html.includes('role="separator"'), true);
+    assert(layout + " separator axis", html.includes('aria-orientation="' + axis + '"'), true);
+    assert(layout + " optional grip", html.includes("<svg"), withHandle);
+    assert(layout + " consumes legacy direction", html.includes(" direction="), false);
+  }
 
   console.log();
   if (selfTestFailed > 0) {
