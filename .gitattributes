@@ -2,3 +2,8 @@
 # as "modified" just from CRLF/LF differences. Git stores everything as LF
 # internally; checkouts get the platform-native ending automatically.
 * text=auto eol=lf
+
+# GitHub's Languages bar: count the game's own code.
+# Leave out the installed agent skills and the design mock-up sandbox.
+.agents/** linguist-vendored
+artifacts/mockup-sandbox/** linguist-vendored
